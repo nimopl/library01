@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Library Catalogue</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.25s ease-out both; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 antialiased">
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Logo Image (shown automatically when logoUrl loads) -->
+        <img
+          id="brandLogo"
+          src=""
+          alt="Library Logo"
+          class="hidden w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-contain bg-white dark:bg-slate-800 p-1 border border-slate-200/80 dark:border-slate-700 shadow-sm shrink-0"
+        />
+        <!-- Fallback Icon (shown if no logoUrl is set or image fails) -->
+        <div
+          id="brandFallback"
+          class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 shrink-0"
+        >
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+        </div>
+
+        <div>
+          <h1 id="brandName" class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">Library Catalogue</h1>
+          <p id="brandSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live searchable book directory</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Segmented View Switcher -->
+        <div class="hidden sm:flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
+          <button id="btnCardView" title="Card View" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Cards
+          </button>
+          <button id="btnTableView" title="Table View" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Table
+          </button>
+        </div>
+
+        <button id="refreshBtn" title="Sync Google Sheet" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i id="refreshIcon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>
+
+        <button id="themeToggle" title="Toggle Theme" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Demo Banner -->
+    <div id="demoBanner" class="hidden flex items-center gap-3 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-sm">
+      <i data-lucide="info" class="w-4 h-4 shrink-0"></i>
+      <span>Showing sample data. Replace <code class="font-mono font-semibold px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60">SHEET_CSV_URL</code> in <code class="font-mono">index.html</code> with your published Google Sheet CSV link.</span>
+    </div>
+
+    <!-- Interactive Stats Row -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <button id="cardStatTotal" class="text-left group p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500/60 transition shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Books</span>
+          <span class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+            <i data-lucide="library" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="statTotal" class="text-2xl sm:text-3xl font-extrabold mt-2 tracking-tight">0</p>
+      </button>
+
+      <button id="cardStatAvailable" class="text-left group p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-500/60 transition shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Available</span>
+          <span class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="statAvailable" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-2 tracking-tight">0</p>
+      </button>
+
+      <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Issued / Other</span>
+          <span class="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
+            <i data-lucide="book-marked" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="statIssued" class="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-2 tracking-tight">0</p>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Matched Results</span>
+          <span class="p-2 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400">
+            <i data-lucide="filter" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="statShowing" class="text-2xl sm:text-3xl font-extrabold text-violet-600 dark:text-violet-400 mt-2 tracking-tight">0</p>
+      </div>
+    </section>
+
+    <!-- Search & Filter Control Panel -->
+    <section id="controlsBar" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <!-- Search Input -->
+        <div class="relative md:col-span-5">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search title, author, Book ID, Book No, Shelf..."
+            class="w-full pl-10 pr-12 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-950 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 text-sm transition"
+          />
+          <kbd class="hidden sm:inline-block absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md">/</kbd>
+        </div>
+
+        <select id="categoryFilter" class="md:col-span-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 text-sm">
+          <option value="">All Categories</option>
+        </select>
+
+        <select id="shelfFilter" class="md:col-span-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 text-sm">
+          <option value="">All Shelves</option>
+        </select>
+
+        <select id="statusFilter" class="md:col-span-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 text-sm">
+          <option value="">All Status</option>
+        </select>
+
+        <button id="resetBtn" class="md:col-span-1 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="md:hidden lg:inline">Reset</span>
+        </button>
+      </div>
+
+      <!-- Active Filter Chips & Meta Row -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="statusMessage" class="text-slate-500 dark:text-slate-400 font-medium">Loading catalogue...</span>
+          <div id="activeChips" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-slate-500 dark:text-slate-400">
+          <!-- Mobile View Toggle -->
+          <button id="mobileViewToggle" class="sm:hidden px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium">
+            Table View
+          </button>
+
+          <div class="flex items-center gap-1.5">
+            <label for="pageSizeSelect">Per page:</label>
+            <select id="pageSizeSelect" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 font-medium">
+              <option value="24" selected>24</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <label for="sortSelect">Sort:</label>
+            <select id="sortSelect" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 font-medium">
+              <option value="bookno-asc">Book No (Asc)</option>
+              <option value="title-asc">Title (A–Z)</option>
+              <option value="title-desc">Title (Z–A)</option>
+              <option value="author-asc">Author (A–Z)</option>
+              <option value="shelf-asc">Shelf No (Asc)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Skeleton Loader -->
+    <section id="skeletonGrid" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></section>
+
+    <!-- Card Grid View -->
+    <section id="booksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></section>
+
+    <!-- Table View -->
+    <section id="booksTableWrap" class="hidden overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+      <table class="w-full text-sm text-left">
+        <thead class="text-xs uppercase tracking-wider bg-slate-50/90 dark:bg-slate-950/80 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+          <tr>
+            <th class="px-4 py-3.5 font-semibold">Book ID</th>
+            <th class="px-4 py-3.5 font-semibold">Book No</th>
+            <th class="px-4 py-3.5 font-semibold">Title</th>
+            <th class="px-4 py-3.5 font-semibold">Author</th>
+            <th class="px-4 py-3.5 font-semibold">Category</th>
+            <th class="px-4 py-3.5 font-semibold">Shelf No</th>
+            <th class="px-4 py-3.5 font-semibold">Part No</th>
+            <th class="px-4 py-3.5 font-semibold">Shelf ID</th>
+            <th class="px-4 py-3.5 font-semibold">Status</th>
+          </tr>
+        </thead>
+        <tbody id="booksTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+      </table>
+    </section>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-16 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700">
+      <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="search-x" class="w-6 h-6"></i>
+      </div>
+      <p class="text-base font-semibold">No books matched your filters</p>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Try adjusting your search term or clearing active filters.</p>
+      <button id="emptyResetBtn" class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+        Clear All Filters
+      </button>
+    </div>
+
+    <!-- Pagination Bar -->
+    <nav id="paginationBar" class="hidden flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm text-sm">
+      <p id="paginationInfo" class="text-xs text-slate-500 dark:text-slate-400 font-medium"></p>
+      <div id="paginationControls" class="flex flex-wrap items-center gap-1.5"></div>
+    </nav>
+  </main>
+
+  <!-- Book Detail Modal -->
+  <div id="bookModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="animate-fade-up bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div id="modalAccent" class="h-1.5 w-full bg-indigo-500"></div>
+      <div class="p-6 space-y-5">
+        <div class="flex justify-between items-start gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span id="modalBookId" class="text-xs font-mono font-semibold text-indigo-600 dark:text-indigo-400"></span>
+              <span id="modalStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"></span>
+            </div>
+            <h2 id="modalTitle" class="text-xl font-extrabold leading-snug"></h2>
+            <p id="modalAuthor" class="text-sm text-slate-500 dark:text-slate-400"></p>
+          </div>
+          <button id="closeModal" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-sm bg-slate-50 dark:bg-slate-950/80 p-4 rounded-2xl border border-slate-100 dark:border-slate-800/80">
+          <div><span class="text-slate-400 block text-[11px] uppercase tracking-wider">Book ID</span><span id="modalIdVal" class="font-mono font-semibold mt-0.5 block"></span></div>
+          <div><span class="text-slate-400 block text-[11px] uppercase tracking-wider">Book No</span><span id="modalBookNo" class="font-mono font-semibold mt-0.5 block"></span></div>
+          <div><span class="text-slate-400 block text-[11px] uppercase tracking-wider">Category</span><span id="modalCategory" class="font-semibold mt-0.5 block"></span></div>
+          <div><span class="text-slate-400 block text-[11px] uppercase tracking-wider">Part No</span><span id="modalPartNo" class="font-semibold mt-0.5 block"></span></div>
+          <div><span class="text-slate-400 block text-[11px] uppercase tracking-wider">Shelf No</span><span id="modalShelfNo" class="font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5 block"></span></div>
+          <div><span class="text-slate-400 block text-[11px] uppercase tracking-wider">Shelf ID</span><span id="modalShelfId" class="font-mono font-semibold mt-0.5 block"></span></div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="copyLocationBtn" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-2 shadow-sm shadow-indigo-500/20">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Shelf Location
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-16 opacity-0 pointer-events-none transition-all duration-300 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
+    <span id="toastText">Done</span>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. LIBRARY BRANDING CONFIG
+    // Place logo.png in the same folder as index.html, OR paste a direct image URL
+    // ============================================================
+    const LIBRARY_INFO = {
+      name: "NI Madrasa Library",
+      subtitle: "Live searchable book directory",
+      logoUrl: "./logo.png"
+    };
+
+    // ============================================================
+    // 2. PUBLISHED GOOGLE SHEET CSV URL
+    // File -> Share -> Publish to web -> CSV
+    // ============================================================
+    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRuaWQF_QcyPkQJtR_9tzyu1RbI-EtbX46d-tzfX-mc4QXCDIB1No2SW3C9bezf6dh-Xyh5abLl8pxs/pub?gid=1729162558&single=true&output=csv";
+
+    const DEMO_BOOKS = [
+      { "Book ID": "BK-1001", "Book No": "101", "Title": "Atomic Habits", "Author": "James Clear", "Category": "Self-Help", "Shelf No": "A-1", "Part No": "1", "Status": "Available", "Shelf ID": "SH-A1-01" },
+      { "Book ID": "BK-1002", "Book No": "102", "Title": "Aadujeevitham", "Author": "Benyamin", "Category": "Fiction", "Shelf No": "B-2", "Part No": "1", "Status": "Available", "Shelf ID": "SH-B2-04" },
+      { "Book ID": "BK-1003", "Book No": "103", "Title": "Indian Polity", "Author": "M. Laxmikanth", "Category": "Reference", "Shelf No": "C-1", "Part No": "7th Ed", "Status": "Issued", "Shelf ID": "SH-C1-02" },
+      { "Book ID": "BK-1004", "Book No": "104", "Title": "History of Modern India", "Author": "Bipan Chandra", "Category": "History", "Shelf No": "A-3", "Part No": "Vol 1", "Status": "Available", "Shelf ID": "SH-A3-09" },
+      { "Book ID": "BK-1005", "Book No": "105", "Title": "Khasakkinte Itihasam", "Author": "O. V. Vijayan", "Category": "Fiction", "Shelf No": "B-1", "Part No": "1", "Status": "Reference", "Shelf ID": "SH-B1-03" },
+      { "Book ID": "BK-1006", "Book No": "106", "Title": "Wings of Fire", "Author": "A. P. J. Abdul Kalam", "Category": "Biography", "Shelf No": "A-2", "Part No": "1", "Status": "Available", "Shelf ID": "SH-A2-05" }
+    ];
+
+    let allBooks = [];
+    let filteredBooks = [];
+    let currentView = "cards";
+    let currentPage = 1;
+    let pageSize = 24;
+    let searchTimer = null;
+    let activeModalBook = null;
+    let toastTimer = null;
+
+    const els = {
+      controlsBar: document.getElementById("controlsBar"),
+      skeletonGrid: document.getElementById("skeletonGrid"),
+      grid: document.getElementById("booksGrid"),
+      tableWrap: document.getElementById("booksTableWrap"),
+      tableBody: document.getElementById("booksTableBody"),
+      empty: document.getElementById("emptyState"),
+      paginationBar: document.getElementById("paginationBar"),
+      paginationInfo: document.getElementById("paginationInfo"),
+      paginationControls: document.getElementById("paginationControls"),
+      search: document.getElementById("searchInput"),
+      category: document.getElementById("categoryFilter"),
+      shelf: document.getElementById("shelfFilter"),
+      status: document.getElementById("statusFilter"),
+      sort: document.getElementById("sortSelect"),
+      pageSize: document.getElementById("pageSizeSelect"),
+      activeChips: document.getElementById("activeChips"),
+      reset: document.getElementById("resetBtn"),
+      emptyReset: document.getElementById("emptyResetBtn"),
+      refresh: document.getElementById("refreshBtn"),
+      refreshIcon: document.getElementById("refreshIcon"),
+      btnCardView: document.getElementById("btnCardView"),
+      btnTableView: document.getElementById("btnTableView"),
+      mobileViewToggle: document.getElementById("mobileViewToggle"),
+      themeToggle: document.getElementById("themeToggle"),
+      themeIcon: document.getElementById("themeIcon"),
+      statusMsg: document.getElementById("statusMessage"),
+      demoBanner: document.getElementById("demoBanner"),
+      statTotal: document.getElementById("statTotal"),
+      statAvailable: document.getElementById("statAvailable"),
+      statIssued: document.getElementById("statIssued"),
+      statShowing: document.getElementById("statShowing"),
+      cardStatTotal: document.getElementById("cardStatTotal"),
+      cardStatAvailable: document.getElementById("cardStatAvailable"),
+      modal: document.getElementById("bookModal"),
+      closeModal: document.getElementById("closeModal"),
+      copyLocationBtn: document.getElementById("copyLocationBtn"),
+      toast: document.getElementById("toast"),
+      toastText: document.getElementById("toastText")
+    };
+
+    function applyBranding() {
+      document.title = LIBRARY_INFO.name;
+      document.getElementById("brandName").textContent = LIBRARY_INFO.name;
+      document.getElementById("brandSubtitle").textContent = LIBRARY_INFO.subtitle;
+
+      const logoEl = document.getElementById("brandLogo");
+      const fallbackEl = document.getElementById("brandFallback");
+
+      if (LIBRARY_INFO.logoUrl) {
+        logoEl.src = LIBRARY_INFO.logoUrl;
+        logoEl.onload = () => {
+          logoEl.classList.remove("hidden");
+          fallbackEl.classList.add("hidden");
+          let favicon = document.querySelector("link[rel='icon']");
+          if (!favicon) {
+            favicon = document.createElement("link");
+            favicon.rel = "icon";
+            document.head.appendChild(favicon);
+          }
+          favicon.href = LIBRARY_INFO.logoUrl;
+        };
+        logoEl.onerror = () => {
+          logoEl.classList.add("hidden");
+          fallbackEl.classList.remove("hidden");
+        };
+      }
+    }
+
+    const natCompare = (a = "", b = "") =>
+      String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+
+    function escapeHtml(str = "") {
+      return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function getStatusStyle(status = "") {
+      const s = status.trim().toLowerCase();
+      if (s === "available" || s === "in stock") {
+        return {
+          badge: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/20",
+          bar: "bg-emerald-500"
+        };
+      }
+      if (s === "issued" || s === "checked out" || s === "unavailable") {
+        return {
+          badge: "bg-rose-50 text-rose-700 ring-1 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-400/20",
+          bar: "bg-rose-500"
+        };
+      }
+      return {
+        badge: "bg-amber-50 text-amber-700 ring-1 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-400/20",
+        bar: "bg-amber-500"
+      };
+    }
+
+    function showToast(msg) {
+      els.toastText.textContent = msg;
+      els.toast.classList.remove("translate-y-16", "opacity-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        els.toast.classList.add("translate-y-16", "opacity-0");
+      }, 2200);
+    }
+
+    function showSkeleton(show) {
+      if (!show) {
+        els.skeletonGrid.classList.add("hidden");
+        return;
+      }
+      els.grid.classList.add("hidden");
+      els.tableWrap.classList.add("hidden");
+      els.empty.classList.add("hidden");
+      els.paginationBar.classList.add("hidden");
+      els.skeletonGrid.classList.remove("hidden");
+      els.skeletonGrid.innerHTML = Array.from({ length: 8 }).map(() => `
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3 animate-pulse">
+          <div class="flex justify-between"><div class="h-3 w-16 bg-slate-200 dark:bg-slate-800 rounded"></div><div class="h-3 w-12 bg-slate-200 dark:bg-slate-800 rounded"></div></div>
+          <div class="h-5 w-3/4 bg-slate-200 dark:bg-slate-800 rounded"></div>
+          <div class="h-3 w-1/2 bg-slate-200 dark:bg-slate-800 rounded"></div>
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between">
+            <div class="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-md"></div>
+            <div class="h-5 w-16 bg-slate-200 dark:bg-slate-800 rounded-full"></div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function updateViewButtons() {
+      const activeCls = ["bg-white", "dark:bg-slate-900", "text-indigo-600", "dark:text-indigo-400", "shadow-sm"];
+      const inactiveCls = ["text-slate-500", "dark:text-slate-400", "hover:text-slate-800", "dark:hover:text-slate-200"];
+      if (currentView === "cards") {
+        els.btnCardView.classList.add(...activeCls);
+        els.btnCardView.classList.remove(...inactiveCls);
+        els.btnTableView.classList.remove(...activeCls);
+        els.btnTableView.classList.add(...inactiveCls);
+        els.mobileViewToggle.textContent = "Table View";
+      } else {
+        els.btnTableView.classList.add(...activeCls);
+        els.btnTableView.classList.remove(...inactiveCls);
+        els.btnCardView.classList.remove(...activeCls);
+        els.btnCardView.classList.add(...inactiveCls);
+        els.mobileViewToggle.textContent = "Card View";
+      }
+    }
+
+    function indexBooks(rows) {
+      return rows.map(row => ({
+        ...row,
+        _search: [
+          row["Book ID"], row["Book No"], row["Title"], row["Author"],
+          row["Category"], row["Shelf No"], row["Part No"], row["Status"], row["Shelf ID"]
+        ].join(" ").toLowerCase()
+      }));
+    }
+
+    function populateDropdown(selectEl, values, defaultLabel) {
+      const unique = [...new Set(values.map(v => (v || "").trim()).filter(Boolean))].sort(natCompare);
+      selectEl.innerHTML = `<option value="">${defaultLabel}</option>` +
+        unique.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+    }
+
+    function updateStats() {
+      const availableCount = allBooks.filter(b => (b["Status"] || "").trim().toLowerCase() === "available").length;
+      els.statTotal.textContent = allBooks.length.toLocaleString();
+      els.statAvailable.textContent = availableCount.toLocaleString();
+      els.statIssued.textContent = (allBooks.length - availableCount).toLocaleString();
+      els.statShowing.textContent = filteredBooks.length.toLocaleString();
+    }
+
+    function renderActiveChips() {
+      const chips = [];
+      if (els.search.value.trim()) chips.push({ key: "search", label: `"${els.search.value.trim()}"` });
+      if (els.category.value) chips.push({ key: "category", label: `Category: ${els.category.value}` });
+      if (els.shelf.value) chips.push({ key: "shelf", label: `Shelf: ${els.shelf.value}` });
+      if (els.status.value) chips.push({ key: "status", label: `Status: ${els.status.value}` });
+
+      els.activeChips.innerHTML = chips.map(c => `
+        <button data-clear="${c.key}" class="chip-clear inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition">
+          ${escapeHtml(c.label)} <span class="text-indigo-400">&times;</span>
+        </button>
+      `).join("");
+
+      els.activeChips.querySelectorAll(".chip-clear").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.clear;
+          if (k === "search") els.search.value = "";
+          if (k === "category") els.category.value = "";
+          if (k === "shelf") els.shelf.value = "";
+          if (k === "status") els.status.value = "";
+          applyFiltersAndSort(true);
+        });
+      });
+    }
+
+    function applyFiltersAndSort(resetPage = true) {
+      const q = els.search.value.trim().toLowerCase();
+      const cat = els.category.value;
+      const shelf = els.shelf.value;
+      const stat = els.status.value;
+      const sortBy = els.sort.value;
+
+      filteredBooks = allBooks.filter(b => {
+        if (q && !b._search.includes(q)) return false;
+        if (cat && (b["Category"] || "").trim() !== cat) return false;
+        if (shelf && (b["Shelf No"] || "").trim() !== shelf) return false;
+        if (stat && (b["Status"] || "").trim().toLowerCase() !== stat.toLowerCase()) return false;
+        return true;
+      });
+
+      filteredBooks.sort((a, b) => {
+        if (sortBy === "bookno-asc") return natCompare(a["Book No"], b["Book No"]);
+        if (sortBy === "title-asc") return natCompare(a["Title"], b["Title"]);
+        if (sortBy === "title-desc") return natCompare(b["Title"], a["Title"]);
+        if (sortBy === "author-asc") return natCompare(a["Author"], b["Author"]);
+        if (sortBy === "shelf-asc") return natCompare(a["Shelf No"], b["Shelf No"]);
+        return 0;
+      });
+
+      if (resetPage) currentPage = 1;
+      updateStats();
+      renderActiveChips();
+      renderPage();
+    }
+
+    function getPageWindow(current, total) {
+      if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+      const pages = [1];
+      if (current > 3) pages.push("...");
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (current < total - 2) pages.push("...");
+      pages.push(total);
+      return pages;
+    }
+
+    function renderPagination(totalItems, startIdx, endIdx) {
+      const totalPages = Math.ceil(totalItems / pageSize);
+      if (totalPages <= 1) {
+        els.paginationBar.classList.add("hidden");
+        return;
+      }
+
+      els.paginationBar.classList.remove("hidden");
+      els.paginationInfo.textContent = `Showing ${(startIdx + 1).toLocaleString()}–${endIdx.toLocaleString()} of ${totalItems.toLocaleString()} books`;
+
+      const btnBase = "px-3 py-1.5 rounded-xl text-xs font-semibold border transition";
+      const btnDefault = "border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800";
+      const btnActive = "bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-500/20";
+      const btnDisabled = "opacity-40 pointer-events-none border-slate-200 dark:border-slate-800";
+
+      const pages = getPageWindow(currentPage, totalPages);
+      let html = `<button data-page="${currentPage - 1}" class="page-btn ${btnBase} ${currentPage === 1 ? btnDisabled : btnDefault}">Prev</button>`;
+
+      pages.forEach(p => {
+        if (p === "...") {
+          html += `<span class="px-1.5 text-slate-400">...</span>`;
+        } else {
+          html += `<button data-page="${p}" class="page-btn ${btnBase} ${p === currentPage ? btnActive : btnDefault}">${p}</button>`;
+        }
+      });
+
+      html += `<button data-page="${currentPage + 1}" class="page-btn ${btnBase} ${currentPage === totalPages ? btnDisabled : btnDefault}">Next</button>`;
+      els.paginationControls.innerHTML = html;
+
+      els.paginationControls.querySelectorAll(".page-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const target = parseInt(btn.dataset.page, 10);
+          if (target >= 1 && target <= totalPages && target !== currentPage) {
+            currentPage = target;
+            renderPage();
+            els.controlsBar.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        });
+      });
+    }
+
+    function renderPage() {
+      showSkeleton(false);
+      const total = filteredBooks.length;
+      if (!total) {
+        els.grid.classList.add("hidden");
+        els.tableWrap.classList.add("hidden");
+        els.paginationBar.classList.add("hidden");
+        els.empty.classList.remove("hidden");
+        return;
+      }
+
+      const totalPages = Math.ceil(total / pageSize);
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIdx = (currentPage - 1) * pageSize;
+      const endIdx = Math.min(startIdx + pageSize, total);
+      const pageItems = filteredBooks.slice(startIdx, endIdx);
+
+      els.empty.classList.add("hidden");
+
+      if (currentView === "cards") {
+        els.tableWrap.classList.add("hidden");
+        els.grid.classList.remove("hidden");
+
+        els.grid.innerHTML = pageItems.map((book, idx) => {
+          const st = getStatusStyle(book["Status"]);
+          return `
+          <article
+            data-index="${idx}"
+            class="book-item animate-fade-up cursor-pointer group bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden hover:border-indigo-400 dark:hover:border-indigo-500/60 hover:shadow-lg hover:shadow-slate-200/50 dark:hover:shadow-none hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
+          >
+            <div class="h-1 w-full ${st.bar}"></div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3.5">
+              <div>
+                <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">${escapeHtml(book["Book ID"] || "—")}</span>
+                  <span>No. ${escapeHtml(book["Book No"] || "—")}</span>
+                </div>
+                <h3 class="font-bold text-base leading-snug mt-2.5 line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                  ${escapeHtml(book["Title"])}
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
+                  ${escapeHtml(book["Author"] || "Unknown Author")}
+                </p>
+              </div>
+
+              <div class="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                <div class="flex flex-wrap gap-1.5">
+                  ${book["Category"] ? `<span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">${escapeHtml(book["Category"])}</span>` : ""}
+                  ${book["Shelf No"] ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-medium">Shelf ${escapeHtml(book["Shelf No"])}</span>` : ""}
+                  ${book["Part No"] ? `<span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Part ${escapeHtml(book["Part No"])}</span>` : ""}
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-mono text-slate-400 truncate">${escapeHtml(book["Shelf ID"] || "")}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${st.badge}">
+                    ${escapeHtml(book["Status"] || "Unknown")}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+        }).join("");
+      } else {
+        els.grid.classList.add("hidden");
+        els.tableWrap.classList.remove("hidden");
+
+        els.tableBody.innerHTML = pageItems.map((book, idx) => {
+          const st = getStatusStyle(book["Status"]);
+          return `
+          <tr data-index="${idx}" class="book-item cursor-pointer hover:bg-indigo-50/40 dark:hover:bg-slate-800/60 transition-colors">
+            <td class="px-4 py-3.5 font-mono text-xs text-slate-500">${escapeHtml(book["Book ID"] || "—")}</td>
+            <td class="px-4 py-3.5 font-mono text-xs font-semibold">${escapeHtml(book["Book No"] || "—")}</td>
+            <td class="px-4 py-3.5 font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(book["Title"] || "—")}</td>
+            <td class="px-4 py-3.5 text-slate-600 dark:text-slate-300">${escapeHtml(book["Author"] || "—")}</td>
+            <td class="px-4 py-3.5">${escapeHtml(book["Category"] || "—")}</td>
+            <td class="px-4 py-3.5 font-medium text-indigo-600 dark:text-indigo-400">${escapeHtml(book["Shelf No"] || "—")}</td>
+            <td class="px-4 py-3.5">${escapeHtml(book["Part No"] || "—")}</td>
+            <td class="px-4 py-3.5 font-mono text-xs text-slate-500">${escapeHtml(book["Shelf ID"] || "—")}</td>
+            <td class="px-4 py-3.5">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${st.badge}">
+                ${escapeHtml(book["Status"] || "Unknown")}
+              </span>
+            </td>
+          </tr>
+        `;
+        }).join("");
+      }
+
+      document.querySelectorAll(".book-item").forEach((el, i) => {
+        el.addEventListener("click", () => openModal(pageItems[i]));
+      });
+
+      renderPagination(total, startIdx, endIdx);
+    }
+
+    function openModal(book) {
+      activeModalBook = book;
+      const st = getStatusStyle(book["Status"]);
+      document.getElementById("modalAccent").className = `h-1.5 w-full ${st.bar}`;
+      document.getElementById("modalBookId").textContent = `${book["Book ID"] || "—"} • No. ${book["Book No"] || "—"}`;
+      const badgeEl = document.getElementById("modalStatusBadge");
+      badgeEl.className = `px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${st.badge}`;
+      badgeEl.textContent = book["Status"] || "Unknown";
+
+      document.getElementById("modalTitle").textContent = book["Title"] || "Untitled";
+      document.getElementById("modalAuthor").textContent = book["Author"] ? `by ${book["Author"]}` : "Unknown Author";
+      document.getElementById("modalIdVal").textContent = book["Book ID"] || "—";
+      document.getElementById("modalBookNo").textContent = book["Book No"] || "—";
+      document.getElementById("modalCategory").textContent = book["Category"] || "—";
+      document.getElementById("modalPartNo").textContent = book["Part No"] || "—";
+      document.getElementById("modalShelfNo").textContent = book["Shelf No"] || "—";
+      document.getElementById("modalShelfId").textContent = book["Shelf ID"] || "—";
+      els.modal.classList.remove("hidden");
+    }
+
+    function resetAllFilters() {
+      els.search.value = "";
+      els.category.value = "";
+      els.shelf.value = "";
+      els.status.value = "";
+      els.sort.value = "bookno-asc";
+      applyFiltersAndSort(true);
+    }
+
+    function loadCatalogue(isManualRefresh = false) {
+      if (isManualRefresh) els.refreshIcon.classList.add("animate-spin");
+
+      if (!SHEET_CSV_URL || SHEET_CSV_URL === "YOUR_GOOGLE_SHEET_PUBLISHED_CSV_URL") {
+        els.demoBanner.classList.remove("hidden");
+        allBooks = indexBooks(DEMO_BOOKS);
+        populateDropdown(els.category, allBooks.map(b => b["Category"]), "All Categories");
+        populateDropdown(els.shelf, allBooks.map(b => b["Shelf No"]), "All Shelves");
+        populateDropdown(els.status, allBooks.map(b => b["Status"]), "All Status");
+        els.statusMsg.textContent = "Demo mode active";
+        applyFiltersAndSort(true);
+        if (isManualRefresh) {
+          els.refreshIcon.classList.remove("animate-spin");
+          showToast("Demo catalogue refreshed");
+        }
+        return;
+      }
+
+      els.demoBanner.classList.add("hidden");
+      els.statusMsg.textContent = "Syncing with Google Sheet...";
+      showSkeleton(true);
+
+      Papa.parse(`${SHEET_CSV_URL}${SHEET_CSV_URL.includes("?") ? "&" : "?"}t=${Date.now()}`, {
+        download: true,
+        header: true,
+        transformHeader: h => h.trim(),
+        skipEmptyLines: true,
+        complete: (results) => {
+          const validRows = results.data.filter(row => (row["Title"] || "").trim() !== "" || (row["Book ID"] || "").trim() !== "");
+          allBooks = indexBooks(validRows);
+          populateDropdown(els.category, allBooks.map(b => b["Category"]), "All Categories");
+          populateDropdown(els.shelf, allBooks.map(b => b["Shelf No"]), "All Shelves");
+          populateDropdown(els.status, allBooks.map(b => b["Status"]), "All Status");
+          els.statusMsg.textContent = `Synced ${allBooks.length.toLocaleString()} books`;
+          els.refreshIcon.classList.remove("animate-spin");
+          applyFiltersAndSort(true);
+          if (isManualRefresh) showToast(`Synced ${allBooks.length.toLocaleString()} books`);
+        },
+        error: () => {
+          showSkeleton(false);
+          els.refreshIcon.classList.remove("animate-spin");
+          els.statusMsg.textContent = "Failed to load sheet. Check that it is published as CSV.";
+        }
+      });
+    }
+
+    // Event Listeners
+    els.search.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => applyFiltersAndSort(true), 150);
+    });
+
+    [els.category, els.shelf, els.status, els.sort].forEach(el => {
+      el.addEventListener("change", () => applyFiltersAndSort(true));
+    });
+
+    els.pageSize.addEventListener("change", () => {
+      pageSize = parseInt(els.pageSize.value, 10) || 24;
+      currentPage = 1;
+      renderPage();
+    });
+
+    els.reset.addEventListener("click", resetAllFilters);
+    els.emptyReset.addEventListener("click", resetAllFilters);
+
+    els.cardStatTotal.addEventListener("click", () => {
+      els.status.value = "";
+      applyFiltersAndSort(true);
+    });
+
+    els.cardStatAvailable.addEventListener("click", () => {
+      const availOpt = [...els.status.options].find(o => o.value.toLowerCase() === "available");
+      if (availOpt) {
+        els.status.value = availOpt.value;
+        applyFiltersAndSort(true);
+      }
+    });
+
+    els.btnCardView.addEventListener("click", () => { currentView = "cards"; updateViewButtons(); renderPage(); });
+    els.btnTableView.addEventListener("click", () => { currentView = "table"; updateViewButtons(); renderPage(); });
+    els.mobileViewToggle.addEventListener("click", () => {
+      currentView = currentView === "cards" ? "table" : "cards";
+      updateViewButtons();
+      renderPage();
+    });
+
+    els.refresh.addEventListener("click", () => loadCatalogue(true));
+    els.closeModal.addEventListener("click", () => els.modal.classList.add("hidden"));
+    els.modal.addEventListener("click", (e) => { if (e.target === els.modal) els.modal.classList.add("hidden"); });
+
+    els.copyLocationBtn.addEventListener("click", () => {
+      if (!activeModalBook) return;
+      const text = `${activeModalBook["Title"]} | Book No: ${activeModalBook["Book No"] || "—"} | Shelf: ${activeModalBook["Shelf No"] || "—"} (${activeModalBook["Shelf ID"] || "—"})`;
+      navigator.clipboard.writeText(text).then(() => showToast("Shelf location copied"));
+    });
+
+    els.themeToggle.addEventListener("click", () => {
+      const isDark = document.documentElement.classList.toggle("dark");
+      els.themeIcon.setAttribute("data-lucide", isDark ? "sun" : "moon");
+      lucide.createIcons();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && document.activeElement !== els.search) {
+        e.preventDefault();
+        els.search.focus();
+      } else if (e.key === "Escape" && !els.modal.classList.contains("hidden")) {
+        els.modal.classList.add("hidden");
+      }
+    });
+
+    lucide.createIcons();
+    applyBranding();
+    updateViewButtons();
+    loadCatalogue(false);
+  </script>
+</body>
+</html>
